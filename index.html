@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Password Security Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:     #050a0f;
+    --panel:  #080f16;
+    --border: #0f2233;
+    --accent: #00d4ff;
+    --green:  #00ff9d;
+    --warn:   #ff6b35;
+    --danger: #ff2d55;
+    --dim:    #1a3040;
+    --text:   #c8dde8;
+    --muted:  #3a6070;
+    --glow:   0 0 20px rgba(0,212,255,0.15);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(5,10,15,0.85) 100%);
+    pointer-events: none; z-index: 0;
+  }
+
+  .scan { position: fixed; left:0; right:0; top:-2px; height:2px;
+    background: linear-gradient(transparent, rgba(0,212,255,0.4), transparent);
+    animation: scanline 3s linear infinite; pointer-events:none; z-index:999; opacity:.5; }
+  @keyframes scanline { to { top: 100%; } }
+
+  .container { position:relative; z-index:1; max-width:820px; margin:0 auto; padding:60px 24px 80px; }
+
+  header { text-align:center; margin-bottom:52px; }
+
+  .logo-row { display:flex; align-items:center; justify-content:center; gap:14px; margin-bottom:10px; }
+
+  .logo-icon {
+    width:42px; height:42px; border:1.5px solid var(--accent); border-radius:8px;
+    display:flex; align-items:center; justify-content:center; color:var(--accent);
+    font-size:20px; animation: pulse 3s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 10px rgba(0,212,255,0.2); }
+    50%      { box-shadow: 0 0 28px rgba(0,212,255,0.5); }
+  }
+
+  h1 { font-weight:700; font-size:2rem; letter-spacing:.12em; color:#fff; text-transform:uppercase; }
+  h1 span { color:var(--accent); }
+  .subtitle { font-family:'Share Tech Mono',monospace; font-size:.72rem; color:var(--muted); letter-spacing:.2em; margin-top:6px; }
+
+  /* Input panel */
+  .input-panel { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:32px; margin-bottom:28px; box-shadow:var(--glow); }
+
+  .field-label { font-family:'Share Tech Mono',monospace; font-size:.68rem; letter-spacing:.2em; color:var(--accent); text-transform:uppercase; margin-bottom:10px; display:block; }
+
+  .input-wrap { position:relative; display:flex; align-items:center; }
+
+  #pwd-input {
+    width:100%; background:rgba(0,212,255,.04); border:1px solid var(--dim); border-radius:8px;
+    color:#fff; font-family:'Share Tech Mono',monospace; font-size:1.05rem;
+    padding:14px 110px 14px 18px; outline:none; transition:border-color .25s, box-shadow .25s; letter-spacing:.08em;
+  }
+  #pwd-input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(0,212,255,.1); }
+  #pwd-input::placeholder { color:var(--muted); }
+
+  .toggle-btn {
+    position:absolute; right:12px; background:none; border:1px solid var(--dim);
+    cursor:pointer; color:var(--muted); font-family:'Share Tech Mono',monospace;
+    font-size:.65rem; letter-spacing:.1em; padding:6px 10px; border-radius:5px; transition:color .2s, border-color .2s;
+  }
+  .toggle-btn:hover { color:var(--accent); border-color:var(--accent); }
+
+  .analyze-btn {
+    width:100%; margin-top:18px; padding:15px; background:transparent;
+    border:1px solid var(--accent); border-radius:8px; color:var(--accent);
+    font-family:'Rajdhani',sans-serif; font-weight:700; font-size:1rem;
+    letter-spacing:.2em; text-transform:uppercase; cursor:pointer;
+    position:relative; overflow:hidden; transition:color .25s, box-shadow .25s;
+  }
+  .analyze-btn::before {
+    content:''; position:absolute; inset:0; background:var(--accent);
+    transform:scaleX(0); transform-origin:left; transition:transform .3s ease; z-index:0;
+  }
+  .analyze-btn:hover::before { transform:scaleX(1); }
+  .analyze-btn:hover { color:var(--bg); box-shadow:0 0 30px rgba(0,212,255,.3); }
+  .analyze-btn span { position:relative; z-index:1; }
+  .analyze-btn:disabled { opacity:.4; cursor:not-allowed; }
+
+  /* Results */
+  #results { display:none; opacity:0; transform:translateY(16px); transition:opacity .4s ease, transform .4s ease; }
+  #results.visible { display:block; opacity:1; transform:translateY(0); }
+
+  .result-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
+  @media(max-width:580px){ .result-grid { grid-template-columns:1fr; } }
+
+  .card {
+    background:var(--panel); border:1px solid var(--border); border-radius:10px;
+    padding:22px 24px; position:relative; overflow:hidden;
+  }
+  .card::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:2px;
+    background:linear-gradient(90deg, var(--accent), transparent);
+  }
+  .card-label { font-family:'Share Tech Mono',monospace; font-size:.62rem; letter-spacing:.2em; color:var(--muted); text-transform:uppercase; margin-bottom:8px; }
+  .card-value { font-family:'Share Tech Mono',monospace; font-size:1.65rem; color:var(--accent); }
+  .card-value.big { font-size:2rem; }
+  .card-sub { font-size:.78rem; color:var(--muted); margin-top:4px; font-family:'Share Tech Mono',monospace; }
+
+  /* Strength */
+  .strength-card { grid-column:1/-1; display:flex; align-items:center; gap:24px; flex-wrap:wrap; }
+  .strength-label-wrap { flex:1; min-width:160px; }
+  .strength-level { font-family:'Rajdhani',sans-serif; font-weight:700; font-size:2.2rem; letter-spacing:.08em; text-transform:uppercase; transition:color .4s; }
+  .strength-bar-wrap { flex:2; min-width:200px; }
+  .bar-track { height:8px; background:var(--dim); border-radius:4px; overflow:hidden; margin-bottom:8px; }
+  .bar-fill { height:100%; border-radius:4px; width:0%; transition:width .7s cubic-bezier(.4,0,.2,1), background .4s; }
+  .bar-segments { display:flex; justify-content:space-between; font-family:'Share Tech Mono',monospace; font-size:.55rem; color:var(--muted); letter-spacing:.1em; text-transform:uppercase; }
+
+  /* Rules */
+  .rules-card { grid-column:1/-1; }
+  .rules-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-top:4px; }
+  @media(max-width:580px){ .rules-grid { grid-template-columns:repeat(3,1fr); } }
+  .rule-item { display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 8px; border-radius:8px; background:rgba(0,212,255,.03); border:1px solid var(--dim); transition:border-color .3s, background .3s; text-align:center; }
+  .rule-item.pass { border-color:rgba(0,255,157,.25); background:rgba(0,255,157,.04); }
+  .rule-item.fail { border-color:rgba(255,45,85,.2); background:rgba(255,45,85,.03); }
+  .rule-icon { font-size:1.1rem; }
+  .rule-name { font-family:'Share Tech Mono',monospace; font-size:.58rem; letter-spacing:.08em; color:var(--muted); text-transform:uppercase; }
+  .rule-status { font-family:'Share Tech Mono',monospace; font-size:.65rem; font-weight:700; letter-spacing:.1em; }
+  .rule-item.pass .rule-status { color:var(--green); }
+  .rule-item.fail .rule-status { color:var(--danger); }
+
+  /* HIBP */
+  .hibp-card { grid-column:1/-1; }
+  .hibp-status { display:flex; align-items:flex-start; gap:14px; margin-top:6px; padding:14px 18px; border-radius:8px; border:1px solid var(--dim); }
+  .hibp-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; margin-top:5px; }
+  .hibp-status.safe    { border-color:rgba(0,255,157,.25); background:rgba(0,255,157,.04); }
+  .hibp-status.safe .hibp-dot { background:var(--green); box-shadow:0 0 8px var(--green); }
+  .hibp-status.breached { border-color:rgba(255,45,85,.35); background:rgba(255,45,85,.06); }
+  .hibp-status.breached .hibp-dot { background:var(--danger); box-shadow:0 0 8px var(--danger); animation:blink 1s infinite; }
+  .hibp-status.loading { border-color:var(--dim); }
+  .hibp-status.loading .hibp-dot { background:var(--muted); }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+  .hibp-text { font-size:.9rem; color:var(--text); line-height:1.5; }
+  .hibp-count.danger { color:var(--danger); font-family:'Share Tech Mono',monospace; font-weight:700; }
+  .hibp-note { font-size:.7rem; color:var(--muted); margin-top:4px; font-family:'Share Tech Mono',monospace; }
+
+  /* Patterns */
+  .patterns-card { grid-column:1/-1; }
+  .pattern-item { display:flex; align-items:flex-start; gap:10px; padding:10px 14px; border-radius:7px; background:rgba(255,107,53,.05); border:1px solid rgba(255,107,53,.18); margin-top:8px; font-size:.88rem; line-height:1.5; }
+  .pattern-icon { color:var(--warn); flex-shrink:0; margin-top:1px; }
+  .no-issue { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:7px; background:rgba(0,255,157,.04); border:1px solid rgba(0,255,157,.18); margin-top:8px; font-size:.88rem; color:var(--green); }
+
+  /* Advice */
+  .advice-card { grid-column:1/-1; }
+  .advice-item { display:flex; align-items:flex-start; gap:10px; padding:9px 0; border-bottom:1px solid var(--border); font-size:.92rem; line-height:1.5; }
+  .advice-item:last-child { border-bottom:none; }
+  .advice-arrow { color:var(--accent); flex-shrink:0; }
+
+  /* Error toast */
+  .error-toast { grid-column:1/-1; padding:14px 18px; border-radius:8px; border:1px solid rgba(255,45,85,.35); background:rgba(255,45,85,.06); color:var(--danger); font-size:.9rem; font-family:'Share Tech Mono',monospace; }
+
+  .spinner { width:16px; height:16px; border:2px solid var(--dim); border-top-color:var(--accent); border-radius:50%; animation:spin .7s linear infinite; display:inline-block; vertical-align:middle; margin-right:8px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  footer { text-align:center; margin-top:48px; font-family:'Share Tech Mono',monospace; font-size:.62rem; color:var(--muted); letter-spacing:.15em; text-transform:uppercase; }
+  footer a { color:var(--accent); text-decoration:none; }
+</style>
+</head>
+<body>
+<div class="scan"></div>
+<div class="container">
+
+  <header>
+    <div class="logo-row">
+      <div class="logo-icon">🔒</div>
+      <h1>Password <span>Analyzer</span></h1>
+    </div>
+    <p class="subtitle">// Security Assessment Tool &nbsp;·&nbsp; Flask + Python Backend</p>
+  </header>
+
+  <div class="input-panel">
+    <label class="field-label" for="pwd-input">// Enter password to analyze</label>
+    <div class="input-wrap">
+      <input type="password" id="pwd-input" placeholder="Type your password here..." autocomplete="off" spellcheck="false">
+      <button class="toggle-btn" id="toggle-btn" onclick="toggleVis()">SHOW</button>
+    </div>
+    <button class="analyze-btn" id="analyze-btn" onclick="analyze()">
+      <span>⟶ &nbsp; Run Analysis</span>
+    </button>
+  </div>
+
+  <div id="results">
+
+    <div class="result-grid">
+      <div class="card strength-card">
+        <div class="strength-label-wrap">
+          <div class="card-label">// Security level</div>
+          <div class="strength-level" id="strength-level">—</div>
+        </div>
+        <div class="strength-bar-wrap">
+          <div class="bar-track"><div class="bar-fill" id="bar-fill"></div></div>
+          <div class="bar-segments"><span>Critical</span><span>Weak</span><span>Medium</span><span>Strong</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="result-grid">
+      <div class="card">
+        <div class="card-label">// Length</div>
+        <div class="card-value big" id="stat-length">—</div>
+        <div class="card-sub" id="stat-length-sub">characters</div>
+      </div>
+      <div class="card">
+        <div class="card-label">// Entropy</div>
+        <div class="card-value big" id="stat-entropy">—</div>
+        <div class="card-sub">bits of entropy</div>
+      </div>
+      <div class="card" style="grid-column:1/-1">
+        <div class="card-label">// Estimated crack time</div>
+        <div class="card-value" id="stat-crack" style="font-size:1.3rem">—</div>
+        <div class="card-sub">at 10¹⁰ attempts/sec (GPU cluster)</div>
+      </div>
+    </div>
+
+    <div class="result-grid">
+      <div class="card rules-card">
+        <div class="card-label">// Rule checks</div>
+        <div class="rules-grid" id="rules-grid"></div>
+      </div>
+    </div>
+
+    <div class="result-grid">
+      <div class="card hibp-card">
+        <div class="card-label">// HaveIBeenPwned — k-anonymity check</div>
+        <div class="hibp-status loading" id="hibp-box">
+          <div class="hibp-dot"></div>
+          <div>
+            <div class="hibp-text" id="hibp-text">Waiting for analysis…</div>
+            <div class="hibp-note">Only the first 5 chars of SHA-1 are sent — the password never leaves the server</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="result-grid">
+      <div class="card patterns-card">
+        <div class="card-label">// Weak pattern detection</div>
+        <div id="patterns-list"></div>
+      </div>
+    </div>
+
+    <div class="result-grid" id="advice-row">
+      <div class="card advice-card">
+        <div class="card-label">// Security recommendations</div>
+        <div id="advice-list"></div>
+      </div>
+    </div>
+
+  </div><!-- /results -->
+
+  <footer>
+    <p>Powered by Flask &nbsp;·&nbsp; <a href="https://haveibeenpwned.com/Passwords" target="_blank">haveibeenpwned.com</a> &nbsp;·&nbsp; No passwords logged or stored</p>
+  </footer>
+
+</div>
+
+<script>
+const LEVEL_COLOR = {
+  'CRITICAL':    'var(--danger)',
+  'VERY WEAK':   'var(--danger)',
+  'WEAK':        'var(--warn)',
+  'MEDIUM':      '#f0c030',
+  'STRONG':      'var(--green)',
+  'VERY STRONG': 'var(--green)',
+};
+const LEVEL_PCT = {
+  'CRITICAL':8, 'VERY WEAK':15, 'WEAK':32, 'MEDIUM':56, 'STRONG':78, 'VERY STRONG':100
+};
+const RULES_META = {
+  length:    { icon:'📏', label:'Length ≥8' },
+  uppercase: { icon:'A',  label:'Uppercase' },
+  lowercase: { icon:'a',  label:'Lowercase' },
+  digit:     { icon:'0–9',label:'Digit' },
+  special:   { icon:'!@#',label:'Special' },
+};
+
+function toggleVis() {
+  const i = document.getElementById('pwd-input');
+  const b = document.getElementById('toggle-btn');
+  if (i.type === 'password') { i.type = 'text';     b.textContent = 'HIDE'; }
+  else                       { i.type = 'password'; b.textContent = 'SHOW'; }
+}
+
+document.getElementById('pwd-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') analyze();
+});
+
+async function analyze() {
+  const pwd = document.getElementById('pwd-input').value;
+  if (!pwd) return;
+
+  const btn = document.getElementById('analyze-btn');
+  btn.disabled = true;
+  btn.querySelector('span').innerHTML = '<span class="spinner"></span>Analyzing…';
+
+  // Reset HIBP
+  const hibpBox  = document.getElementById('hibp-box');
+  const hibpText = document.getElementById('hibp-text');
+  hibpBox.className = 'hibp-status loading';
+  hibpText.innerHTML = '<span class="spinner"></span>Checking breach databases…';
+
+  // Show panel
+  const res = document.getElementById('results');
+  res.style.display = 'block';
+  requestAnimationFrame(() => res.classList.add('visible'));
+
+  try {
+    // ── Call the Flask backend ──────────────────────────────────────
+    const response = await fetch('/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: pwd }),
+    });
+
+    if (!response.ok) throw new Error(`Server error: ${response.status}`);
+    const d = await response.json();
+    // ───────────────────────────────────────────────────────────────
+
+    // Stats
+    document.getElementById('stat-length').textContent = d.length;
+    document.getElementById('stat-length-sub').textContent = d.length < 8 ? 'characters — too short!' : 'characters';
+    document.getElementById('stat-entropy').textContent = d.entropy;
+    document.getElementById('stat-crack').textContent   = d.crack_time;
+
+    // Strength
+    const color = LEVEL_COLOR[d.strength] || 'var(--accent)';
+    const pct   = LEVEL_PCT[d.strength]   || 0;
+    document.getElementById('strength-level').textContent = d.strength;
+    document.getElementById('strength-level').style.color = color;
+    setTimeout(() => {
+      const f = document.getElementById('bar-fill');
+      f.style.background = color;
+      f.style.width = pct + '%';
+    }, 80);
+
+    // Rules
+    const grid = document.getElementById('rules-grid');
+    grid.innerHTML = '';
+    for (const [key, ok] of Object.entries(d.rules)) {
+      const m = RULES_META[key];
+      grid.innerHTML += `
+        <div class="rule-item ${ok ? 'pass' : 'fail'}">
+          <span class="rule-icon">${m.icon}</span>
+          <span class="rule-name">${m.label}</span>
+          <span class="rule-status">${ok ? 'PASS' : 'FAIL'}</span>
+        </div>`;
+    }
+
+    // HIBP
+    hibpBox.className = 'hibp-status';
+    if (d.hibp.status === 'breached') {
+      hibpBox.classList.add('breached');
+      hibpText.innerHTML = `<span class="hibp-count danger">⚠ Found ${d.hibp.count.toLocaleString()} times</span> in known breach databases — do not use this password.`;
+    } else if (d.hibp.status === 'safe') {
+      hibpBox.classList.add('safe');
+      hibpText.innerHTML = `<span style="color:var(--green)">✓ Not found</span> in any known breach database.`;
+    } else {
+      hibpText.textContent = 'Could not reach HIBP API — check server connection.';
+    }
+
+    // Patterns
+    const pList = document.getElementById('patterns-list');
+    pList.innerHTML = '';
+    if (d.patterns.length === 0) {
+      pList.innerHTML = `<div class="no-issue">✓ No weak patterns detected</div>`;
+    } else {
+      d.patterns.forEach(p => {
+        pList.innerHTML += `<div class="pattern-item"><span class="pattern-icon">⚠</span><span>${p}</span></div>`;
+      });
+    }
+
+    // Advice
+    const advList = document.getElementById('advice-list');
+    advList.innerHTML = '';
+    if (d.advice.length === 0) {
+      advList.innerHTML = `<div class="no-issue" style="margin:0">✓ Your password follows all recommended rules.</div>`;
+    } else {
+      d.advice.forEach(a => {
+        advList.innerHTML += `<div class="advice-item"><span class="advice-arrow">→</span><span>${a}</span></div>`;
+      });
+    }
+
+  } catch (err) {
+    document.getElementById('advice-list').innerHTML =
+      `<div class="error-toast">⚠ Error: ${err.message}. Make sure the Flask server is running.</div>`;
+  }
+
+  btn.disabled = false;
+  btn.querySelector('span').innerHTML = '⟶ &nbsp; Run Analysis';
+}
+</script>
+</body>
+</html>
