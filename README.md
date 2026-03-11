@@ -15,4 +15,5 @@ Password strength analyzer built with Python (Flask) and vanilla JS (web-based).
 
 ## Run locally
 pip install -r requirements.txt
+
 python app.py
